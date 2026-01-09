@@ -83,6 +83,7 @@ jobs:
         run: bun run build
 
       - name: Build binary for ${{ matrix.target }}
+        shell: bash
         run: |
           if [ "${{ matrix.bun_target }}" = "windows" ]; then
             bun run build:cli --compile --outfile mcp-cli.exe
