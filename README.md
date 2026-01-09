@@ -1,8 +1,8 @@
 # MCP Client for Bun
 
-A powerful Model Context Protocol (MCP) client implementation for Bun with CLI tools, supporting multiple transport modes and binary distribution.
+[中文文档](README.zh-CN.md)
 
-## 🚀 Features
+A powerful Model Context Protocol (MCP) client implementation for Bun with CLI tools, supporting multiple transport modes and binary distribution.
 
 ### Core Library
 - **Multi-transport support**: Stdio, SSE, and Streamable HTTP
@@ -322,10 +322,11 @@ try {
 ## 📁 Project Structure
 
 ```
-mcp-client-bun/
+bun-mcp-cli/
 ├── mcp-cli.exe              # CLI binary executable
 ├── CLI_README.md            # CLI documentation
-├── README.md                # This file
+├── README.md                # English documentation
+├── README.zh-CN.md          # 中文文档
 ├── package.json             # Dependencies and scripts
 ├── tsconfig.json            # TypeScript configuration
 ├── src/
