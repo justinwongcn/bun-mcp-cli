@@ -1,0 +1,49 @@
+# 编译输出
+dist/
+
+# 依赖目录
+node_modules/
+bun_install/
+
+# 锁定文件
+bun.lockb
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# IDE 配置
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 日志文件
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# 编译中间文件
+*.tsbuildinfo
+
+# 环境变量
+.env
+.env.local
+.env.*.local
+
+# 测试覆盖
+coverage/
+
+# 其他
+*.exe
+*.tmp
+*.temp
+
+# CLI 二进制文件
+mcp-cli
+mcp-cli.exe
+

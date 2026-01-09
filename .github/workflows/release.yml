@@ -1,0 +1,161 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  # Validate the release
+  validate:
+    name: Validate Release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract version from tag
+        id: version
+        run: |
+          VERSION=${TAG_NAME#v}
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Extracted version: $VERSION"
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+
+      - name: Verify package.json version matches tag
+        run: |
+          PKG_VERSION=$(node -e "console.log(require('./package.json').version)")
+          if [ "$PKG_VERSION" != "${{ steps.version.outputs.version }}" ]; then
+            echo "Version mismatch: package.json is $PKG_VERSION, tag is ${{ steps.version.outputs.version }}"
+            exit 1
+          fi
+          echo "✓ Version validation passed"
+
+  # Build for all platforms
+  build:
+    name: Build for ${{ matrix.os }}
+    needs: validate
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            runner: ubuntu-latest
+            target: linux-x64
+            artifact_suffix: linux-amd64
+            bun_target: linux
+          - os: windows-latest
+            runner: windows-latest
+            target: windows-x64
+            artifact_suffix: windows-amd64
+            bun_target: windows
+          - os: macos-13
+            runner: macos-13
+            target: darwin-x64
+            artifact_suffix: macos-amd64
+            bun_target: darwin
+          - os: macos-14
+            runner: macos-14
+            target: darwin-arm64
+            artifact_suffix: macos-arm64
+            bun_target: darwin-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install
+
+      - name: Build TypeScript
+        run: bun run build
+
+      - name: Build binary for ${{ matrix.target }}
+        run: |
+          if [[ "${{ matrix.bun_target }}" == "windows" ]]; then
+            bun run build:cli --compile --outfile mcp-cli.exe
+          else
+            bun run build:cli --compile --outfile mcp-cli
+          fi
+        env:
+          BUN_TARGET: ${{ matrix.bun_target }}
+
+      - name: Make binary executable (Linux/macOS)
+        if: matrix.bun_target != 'windows'
+        run: chmod +x mcp-cli
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcp-cli-${{ matrix.artifact_suffix }}
+          path: |
+            mcp-cli*
+            !node_modules
+          retention-days: 7
+
+  # Create GitHub Release
+  release:
+    name: Create Release
+    needs: [validate, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Prepare artifacts for release
+        run: |
+          cd artifacts
+          # List all artifacts
+          ls -la
+          
+          # Rename artifacts to have proper names
+          for dir in */; do
+            if [ -f "${dir}mcp-cli" ]; then
+              mv "${dir}mcp-cli" "mcp-cli-${dir%/}" 2>/dev/null || true
+            fi
+            if [ -f "${dir}mcp-cli.exe" ]; then
+              mv "${dir}mcp-cli.exe" "mcp-cli-${dir%/}.exe" 2>/dev/null || true
+            fi
+          done
+          
+          # List final artifacts
+          find . -type f -name "mcp-cli*" | head -20
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Release ${{ needs.validate.outputs.version }}
+          tag_name: ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          files: |
+            artifacts/**/mcp-cli*
+            artifacts/**/README.md
+            artifacts/**/CLI_README.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Success notification
+        run: |
+          echo "✓ Release ${{ needs.validate.outputs.version }} created successfully!"
+          echo "Artifacts uploaded:"
+          find artifacts -type f -name "mcp-cli*" -exec basename {} \; | sort -u
